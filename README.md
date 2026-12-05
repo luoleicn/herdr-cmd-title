@@ -1,104 +1,106 @@
 # herdr-cmd-title
 
-一个 [herdr](https://herdr.dev) 插件：把每个 tab 的名字设成它当前 pane 正在运行的**程序名**。
+English | [简体中文](README.zh-CN.md)
+
+A [herdr](https://herdr.dev) plugin that names each tab after the **program** running in its current pane.
 
 ```
 claude   codex   train.py   ssh   zsh
 ```
 
-不读 agent 的话题、不显示目录和分支、不带参数，只回答一个问题：这个 tab 里现在跑的是什么。
+It reads no agent topics and shows no directory, branch or arguments. It answers one question: what is running in this tab right now?
 
-## 安装
+## Install
 
-需要 herdr 0.9.0+，Linux 或 macOS，系统自带的 `/usr/bin/python3`（只用标准库，无依赖）。
+Requires herdr 0.9.0+, Linux or macOS, and the system `/usr/bin/python3` (standard library only, no dependencies).
 
 ```sh
 herdr plugin install luoleicn/herdr-cmd-title
-herdr plugin action invoke luoleicn.cmd-title.restart   # 立即启动，不用等 herdr 重启
+herdr plugin action invoke luoleicn.cmd-title.restart   # start now instead of at the next herdr restart
 ```
 
-之后每次 herdr server 启动都会自动运行。
+From then on it starts with every herdr server.
 
-### 新建 tab 不再弹命名框
+### No name prompt for new tabs
 
-安装时会执行一次构建步骤 `cmd_title.py setup`（安装确认页面里能看到），在 herdr 的 `config.toml` 的 `[ui]` 下加上：
+Install runs one build step, `cmd_title.py setup` (listed on the install confirmation screen), which adds this under `[ui]` in herdr's `config.toml`:
 
 ```toml
 prompt_new_tab_name = false
 ```
 
-这样点 `+` 或按 `prefix+c` 新建 tab 时不再要求命名，由插件按正在运行的程序命名。否则在命名框里输入的名字会被当作手动命名，插件不会再改。
+Clicking `+` or pressing `prefix+c` then creates a tab without asking for a name, and the plugin names it after the running program. Otherwise a name typed into the prompt counts as a manual name, and the plugin leaves that tab alone.
 
-- 只在配置**没有**设置这一项时才添加；你自己设过（`true` 或 `false`）就不动，重装、更新也不会改。
-- 配置文件位置和 herdr 一致：`$HERDR_CONFIG_PATH`，否则 `$XDG_CONFIG_HOME/herdr/config.toml`，否则 `~/.config/herdr/config.toml`。
-- 改完会执行 `herdr server reload-config`，已打开的界面立即生效。
+- The setting is added only when `config.toml` does **not** set it. A value you chose yourself (`true` or `false`) is left alone, including on reinstall and update.
+- The file is found the way herdr finds it: `$HERDR_CONFIG_PATH`, else `$XDG_CONFIG_HOME/herdr/config.toml`, else `~/.config/herdr/config.toml`.
+- Afterwards it runs `herdr server reload-config`, so open windows pick it up at once.
 
-**远程连接**（`herdr --remote`）时，命名框由你本地那台电脑上的 herdr 界面弹出，读的是**那台电脑**的 `config.toml`，插件改不到。在那台电脑上手动加上面那一行，或者运行一次：
+**Remote attach** (`herdr --remote`): the name prompt is drawn by the herdr client on the computer you attach from, which reads **that computer's** `config.toml`. The plugin cannot reach it. Add the line above there by hand, or run this once on that computer:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/luoleicn/herdr-cmd-title/main/cmd_title.py | python3 - setup
 ```
 
-### 本地链接
+### Link a local checkout
 
 ```sh
 git clone https://github.com/luoleicn/herdr-cmd-title.git
 herdr plugin link ./herdr-cmd-title
-python3 herdr-cmd-title/cmd_title.py setup              # plugin link 不执行构建步骤，手动跑一次
+python3 herdr-cmd-title/cmd_title.py setup              # plugin link skips build steps; run it once yourself
 herdr plugin action invoke luoleicn.cmd-title.restart
 ```
 
-## 显示规则
+## Naming rules
 
-tab 名取自该 tab 中**获得焦点的 pane** 的前台进程。
+A tab is named after the foreground process of its **focused pane**.
 
-| pane 里在跑 | tab 名 |
+| Running in the pane | Tab name |
 |---|---|
 | `claude --resume 0a51…` | `claude` |
 | `codex` | `codex` |
 | `ssh huoshan-1` | `ssh` |
-| 空闲的 shell | `zsh` |
-| `node /…/bin/some-cli run`（经解释器启动的命令行工具） | `some-cli` |
+| an idle shell | `zsh` |
+| `node /…/bin/some-cli run` (a CLI tool started through its interpreter) | `some-cli` |
 | `python3 train.py --cfg a.yaml` | `train.py` |
 | `python -u /path/to/eval_policy.py` | `eval_policy.py` |
 | `python3 -m pytest -x` | `pytest` |
-| `python3`（交互模式）、`python3 -c "…"` | `python3` |
+| `python3` (REPL), `python3 -c "…"` | `python3` |
 
-除 python 外一律只显示程序名、不带参数；python 是唯一特例，显示它运行的脚本或 `-m` 模块。超过 32 列会截断。
+Every program shows its name only, without arguments. Python is the single exception: it shows the script or `-m` module it runs. Names longer than 32 columns are cut.
 
-## 手动改名
+## Manual names
 
-你手动改过名字的 tab，插件不会再覆盖。想把这些 tab 交还给插件：
+A tab you rename yourself is never overwritten. To hand such tabs back to the plugin:
 
 ```sh
 herdr plugin action invoke luoleicn.cmd-title.unlock
 ```
 
-插件启动时，名字是纯数字（herdr 未命名 tab 的默认样子）的 tab 会被接管，其他已有名字的 tab 视为手动命名。从 [herdr-auto-title](https://github.com/kryptamine/herdr-auto-title) 迁移时，第一次启动会读取它的记录，接管由它命名的 tab。
+At startup the plugin takes over tabs whose name is a bare number (how herdr shows a tab nobody named) and treats every other named tab as named by hand. When you switch from [herdr-auto-title](https://github.com/kryptamine/herdr-auto-title), the first start reads its records and takes over the tabs it had named.
 
-## 工作方式
+## How it works
 
-一个常驻循环，每秒向 herdr socket 发一次 `session.snapshot`，再对每个 tab 的焦点 pane 发 `pane.process_info`，名字变了才 `tab.rename`。实测约 0.4% CPU、14 MB 内存。
+One long-running loop. Every second it sends one `session.snapshot` to the herdr socket, then `pane.process_info` for each tab's focused pane, and calls `tab.rename` only when a name changed. Measured at about 0.4% CPU and 14 MB of memory.
 
-- 同一时间只运行一份：`restart` 会替换正在运行的那份。
-- 插件被禁用或卸载后，循环会在约 10 秒内自行退出；herdr 退出约 30 秒后也会退出。
-- 状态和日志：`~/.local/state/herdr/plugins/luoleicn.cmd-title/`（`state.json`、`cmd-title.log`）。
+- Only one copy runs at a time: `restart` replaces the running one.
+- The loop exits by itself about 10 seconds after the plugin is disabled or uninstalled, and about 30 seconds after herdr goes away.
+- State and log: `~/.local/state/herdr/plugins/luoleicn.cmd-title/` (`state.json`, `cmd-title.log`).
 
-可选环境变量（需要在启动 herdr server 的环境里设置）：
+Optional environment variables (set them in the environment that starts the herdr server):
 
-| 变量 | 默认 | 作用 |
+| Variable | Default | Effect |
 |---|---|---|
-| `CMD_TITLE_POLL_MS` | `1000` | 轮询间隔（毫秒） |
-| `CMD_TITLE_MAX` | `32` | tab 名最长列数 |
+| `CMD_TITLE_POLL_MS` | `1000` | Poll interval in milliseconds |
+| `CMD_TITLE_MAX` | `32` | Longest tab name, in columns |
 
-## 卸载
+## Uninstall
 
 ```sh
-herdr plugin uninstall luoleicn.cmd-title   # 本地链接的用 herdr plugin unlink luoleicn.cmd-title
+herdr plugin uninstall luoleicn.cmd-title   # for a linked checkout: herdr plugin unlink luoleicn.cmd-title
 ```
 
-循环会在约 10 秒内自行退出。tab 会保留最后的名字。
+The loop exits within about 10 seconds. Tabs keep their last names.
 
-## 许可证
+## License
 
-[0BSD](LICENSE)：任何人都可以以任何目的使用、复制、修改、分发，无需保留版权声明。
+[0BSD](LICENSE): anyone may use, copy, modify and distribute this for any purpose, without keeping a copyright notice.
