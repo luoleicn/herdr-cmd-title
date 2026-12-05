@@ -84,3 +84,7 @@ herdr plugin uninstall luoleicn.cmd-title   # 本地链接的用 herdr plugin un
 ```
 
 循环会在约 10 秒内自行退出。tab 会保留最后的名字。
+
+## 许可证
+
+[0BSD](LICENSE)：任何人都可以以任何目的使用、复制、修改、分发，无需保留版权声明。
