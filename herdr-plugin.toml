@@ -1,0 +1,26 @@
+# cmd-title: name each herdr tab after the program running in its focused pane.
+# https://github.com/luoleicn/herdr-cmd-title
+
+id = "luoleicn.cmd-title"
+name = "Command Title"
+version = "0.1.0"
+min_herdr_version = "0.9.0"
+description = "Name each tab after the program running in its focused pane"
+platforms = ["linux", "macos"]
+
+[[startup]]
+command = ["/usr/bin/python3", "-I", "cmd_title.py", "start"]
+
+[[actions]]
+id = "restart"
+title = "Command Title: restart"
+description = "Start a fresh loop in place of the running one"
+contexts = ["global"]
+command = ["/usr/bin/python3", "-I", "cmd_title.py", "restart"]
+
+[[actions]]
+id = "unlock"
+title = "Command Title: take back hand-named tabs"
+description = "Let the plugin name tabs you had renamed by hand again"
+contexts = ["global"]
+command = ["/usr/bin/python3", "-I", "cmd_title.py", "unlock"]
