@@ -314,7 +314,96 @@ def unlock():
     print("cmd-title: hand-named tabs will be renamed on the next poll")
 
 
+# ------------------------------------------------------------------ setup
+UI_HEADER = re.compile(r"^[ \t]*\[[ \t]*ui[ \t]*\][ \t]*(#.*)?$", re.M)
+SETUP_LINES = ("# added by luoleicn.cmd-title: tabs are named by the plugin, so\n"
+               "# do not ask for a name when a tab is created\n"
+               "prompt_new_tab_name = false\n")
+
+
+def herdr_config_path():
+    """Where herdr reads config.toml, as herdr itself resolves it."""
+    if os.environ.get("HERDR_CONFIG_PATH"):
+        return os.environ["HERDR_CONFIG_PATH"]
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, "herdr", "config.toml")
+
+
+def toml_parse(text):
+    try:
+        import tomllib                         # Python 3.11+
+    except ImportError:
+        return None                            # cannot check; caller falls back
+    return tomllib.loads(text)
+
+
+def setup():
+    """Install step: set `[ui] prompt_new_tab_name = false` once.
+
+    Runs as the plugin's [[build]] command, so `herdr plugin install` shows it
+    before you confirm. It only adds the setting when config.toml does not set
+    it at all: a value you chose yourself, true or false, is left alone, which
+    also keeps reinstalls and updates from changing anything. Never fails the
+    install: any problem is reported and the file is left as it was.
+    """
+    path = herdr_config_path()
+    try:
+        text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        try:
+            parsed = toml_parse(text)
+        except ValueError as e:                # TOMLDecodeError
+            print(f"cmd-title setup: {path} does not parse ({e}); left unchanged")
+            return
+        if parsed is not None:
+            already = "prompt_new_tab_name" in parsed.get("ui", {})
+        else:
+            already = re.search(r"^[ \t]*(ui\.)?prompt_new_tab_name[ \t]*=", text, re.M)
+        if already:
+            print(f"cmd-title setup: {path} already sets prompt_new_tab_name; left unchanged")
+            return
+
+        m = UI_HEADER.search(text)
+        if m:
+            end = m.end() + 1 if m.end() < len(text) else m.end()
+            new = text[:end] + ("" if text[:end].endswith("\n") else "\n") \
+                + SETUP_LINES + text[end:]
+        else:
+            new = text + ("\n" if text and not text.endswith("\n") else "") \
+                + ("\n" if text else "") + "[ui]\n" + SETUP_LINES
+        try:
+            check = toml_parse(new)
+        except ValueError as e:
+            print(f"cmd-title setup: could not add the setting safely ({e}); "
+                  f"add `prompt_new_tab_name = false` under [ui] in {path} yourself")
+            return
+        if check is not None and check.get("ui", {}).get("prompt_new_tab_name") is not False:
+            print(f"cmd-title setup: unexpected result; {path} left unchanged")
+            return
+
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        tmp = path + ".cmd-title.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(new)
+        if os.path.exists(path):
+            os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+        os.replace(tmp, path)
+        print(f"cmd-title setup: set [ui] prompt_new_tab_name = false in {path}")
+    except OSError as e:
+        print(f"cmd-title setup: could not update {path} ({e}); "
+              f"add `prompt_new_tab_name = false` under [ui] yourself")
+        return
+
+    try:                                       # tell running herdr clients
+        r = subprocess.run(["herdr", "server", "reload-config"], capture_output=True,
+                           text=True, timeout=10)
+        print("cmd-title setup: herdr config reloaded" if r.returncode == 0 else
+              "cmd-title setup: herdr not running; the setting applies on next start")
+    except (OSError, subprocess.TimeoutExpired):
+        print("cmd-title setup: could not reach herdr; the setting applies on next start")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "start"
-    {"start": start, "restart": start, "run": run, "stop": stop, "unlock": unlock}.get(
-        cmd, lambda: sys.exit(f"usage: {sys.argv[0]} start|restart|run|stop|unlock"))()
+    {"start": start, "restart": start, "run": run, "stop": stop, "unlock": unlock,
+     "setup": setup}.get(
+        cmd, lambda: sys.exit(f"usage: {sys.argv[0]} start|restart|run|stop|unlock|setup"))()

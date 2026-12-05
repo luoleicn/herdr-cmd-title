@@ -8,6 +8,12 @@ min_herdr_version = "0.9.0"
 description = "Name each tab after the program running in its focused pane"
 platforms = ["linux", "macos"]
 
+# Runs once at `herdr plugin install` (and on updates): adds
+# `[ui] prompt_new_tab_name = false` to config.toml unless you already set it,
+# so a new tab is not prompted for a name and the plugin names it instead.
+[[build]]
+command = ["/usr/bin/python3", "-I", "cmd_title.py", "setup"]
+
 [[startup]]
 command = ["/usr/bin/python3", "-I", "cmd_title.py", "start"]
 

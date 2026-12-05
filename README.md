@@ -17,21 +17,35 @@ herdr plugin install luoleicn/herdr-cmd-title
 herdr plugin action invoke luoleicn.cmd-title.restart   # 立即启动，不用等 herdr 重启
 ```
 
-或者 clone 下来本地链接：
+之后每次 herdr server 启动都会自动运行。
+
+### 新建 tab 不再弹命名框
+
+安装时会执行一次构建步骤 `cmd_title.py setup`（安装确认页面里能看到），在 herdr 的 `config.toml` 的 `[ui]` 下加上：
+
+```toml
+prompt_new_tab_name = false
+```
+
+这样点 `+` 或按 `prefix+c` 新建 tab 时不再要求命名，由插件按正在运行的程序命名。否则在命名框里输入的名字会被当作手动命名，插件不会再改。
+
+- 只在配置**没有**设置这一项时才添加；你自己设过（`true` 或 `false`）就不动，重装、更新也不会改。
+- 配置文件位置和 herdr 一致：`$HERDR_CONFIG_PATH`，否则 `$XDG_CONFIG_HOME/herdr/config.toml`，否则 `~/.config/herdr/config.toml`。
+- 改完会执行 `herdr server reload-config`，已打开的界面立即生效。
+
+**远程连接**（`herdr --remote`）时，命名框由你本地那台电脑上的 herdr 界面弹出，读的是**那台电脑**的 `config.toml`，插件改不到。在那台电脑上手动加上面那一行，或者运行一次：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/luoleicn/herdr-cmd-title/main/cmd_title.py | python3 - setup
+```
+
+### 本地链接
 
 ```sh
 git clone https://github.com/luoleicn/herdr-cmd-title.git
 herdr plugin link ./herdr-cmd-title
+python3 herdr-cmd-title/cmd_title.py setup              # plugin link 不执行构建步骤，手动跑一次
 herdr plugin action invoke luoleicn.cmd-title.restart
-```
-
-之后每次 herdr server 启动都会自动运行。
-
-建议在 herdr 的 `config.toml` 里关掉新建 tab 时的命名提示，否则在提示里输入的名字会被当作手动命名：
-
-```toml
-[ui]
-prompt_new_tab_name = false
 ```
 
 ## 显示规则
